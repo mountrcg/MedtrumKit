@@ -1,6 +1,21 @@
 class PatchActivationViewModel: ObservableObject {
-    @Published var isActivating: Bool = false
+    enum State {
+        case ready
+        case activating
+        case finished
+        case failed
+    }
+
+    @Published private(set) var state: State = .ready
     @Published var activationError: String = ""
+
+    var isActivating: Bool {
+        state == .activating
+    }
+
+    var isFinished: Bool {
+        state == .finished
+    }
 
     private let pumpManager: MedtrumPumpManager?
     private let nextStep: () -> Void
@@ -9,7 +24,18 @@ class PatchActivationViewModel: ObservableObject {
         self.nextStep = nextStep
     }
 
+    func continueButtonTapped() {
+        if isFinished {
+            nextStep()
+        } else {
+            activate()
+        }
+    }
+
     func activate() {
+        guard state == .ready || state == .failed else { return }
+        state = .activating
+        activationError = ""
         #if targetEnvironment(simulator)
             if let pumpManager = pumpManager {
                 // Add some mock data
@@ -23,24 +49,22 @@ class PatchActivationViewModel: ObservableObject {
                 pumpManager.notifyStateDidChange()
             }
 
-            nextStep()
+            state = .finished
         #else
             guard let pumpManager = self.pumpManager else {
                 nextStep()
                 return
             }
 
-            isActivating = true
-            activationError = ""
             pumpManager.activatePatch { result in
                 DispatchQueue.main.async {
                     if case let .failure(error) = result {
                         self.activationError = error.localizedDescription
-                        self.isActivating = false
+                        self.state = .failed
                         return
                     }
 
-                    self.nextStep()
+                    self.state = .finished
                 }
             }
         #endif

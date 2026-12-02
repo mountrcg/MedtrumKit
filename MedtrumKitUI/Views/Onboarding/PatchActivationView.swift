@@ -1,43 +1,33 @@
 import LoopKitUI
+import SlideButton
 import SwiftUI
 
 struct PatchActivationView: View {
     @Environment(\.dismissAction) private var dismiss
     @ObservedObject var viewModel: PatchActivationViewModel
 
-    @State private var showingSteps = false
-
     var body: some View {
         GuidePage(content: {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack {
                 PatchStepFigure(assetName: "step_insert_needle")
                     .frame(height: 200)
 
-                Text("Attach and Activate the Patch", comment: "Title of the patch activation screen")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                Text(
-                    "Priming is complete. Remove the safety lock, attach the patch to your body and press the needle button to insert the needle. Then activate the patch.",
-                    comment: "Patch activation screen: overview of the steps"
-                )
-                .fixedSize(horizontal: false, vertical: true)
-
-                Button(action: { showingSteps = true }) {
-                    Label(
-                        String(
-                            localized: "How to Attach the Patch",
-                            comment: "Title of the step-by-step activation guide, and of the button opening it"
-                        ),
-                        systemImage: "questionmark.circle.fill"
+                InstructionList(instructions: [
+                    String(
+                        localized: "Slide the switch below to start cannula insertion.",
+                        comment: "Label text for step one of patch cannula insertion instructions"
+                    ),
+                    String(
+                        localized: "Wait until insertion is completed.",
+                        comment: "Label text for step two of patch cannula insertion instructions"
                     )
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
+                ])
+                .disabled(viewModel.isActivating || viewModel.isFinished)
+                .padding(.bottom, 8)
             }
-            .padding(.vertical, 8)
+            .accessibility(sortPriority: 1)
         }) {
-            VStack(spacing: 12) {
+            VStack {
                 if !viewModel.activationError.isEmpty {
                     Text(viewModel.activationError)
                         .font(.footnote)
@@ -46,31 +36,46 @@ struct PatchActivationView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                ProgressIndicatorView(state: viewModel.isActivating ? .indeterminantProgress : .hidden)
-
-                Button(action: { viewModel.activate() }) {
-                    Text("Activate Patch", comment: "label for activate patch")
-                        .actionButtonStyle(.primary)
+                if viewModel.isActivating || viewModel.isFinished {
+                    VStack {
+                        ProgressIndicatorView(
+                            state: viewModel.isFinished ? .completed : .indeterminantProgress
+                        )
+                        if viewModel.isFinished {
+                            Text("Inserted", comment: "Label text indicating cannula insertion finished")
+                                .bold()
+                                .padding(.top)
+                        }
+                    }
+                    .padding(.bottom, 8)
                 }
-                .disabled(viewModel.isActivating)
+
+                if viewModel.isFinished {
+                    Button(action: { viewModel.continueButtonTapped() }) {
+                        Text("Continue", comment: "Continue after cannula insertion")
+                            .actionButtonStyle(.primary)
+                    }
+                } else {
+                    SlideButton(action: { viewModel.continueButtonTapped() }) {
+                        Text(
+                            viewModel.isActivating
+                                ? String(localized: "Inserting...", comment: "Patch cannula insertion in progress")
+                                : String(localized: "Slide to Insert Cannula", comment: "Patch cannula insertion action")
+                        )
+                        .font(.headline)
+                    }
+                    .disabled(viewModel.isActivating)
+                }
             }
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
             .padding()
-        }
-        .sheet(isPresented: $showingSteps) {
-            PatchStepsPagerView(
-                title: String(
-                    localized: "How to Attach the Patch",
-                    comment: "Title of the step-by-step activation guide, and of the button opening it"
-                ),
-                steps: PatchInstructionSteps.activation,
-                didFinish: { showingSteps = false }
-            )
         }
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button(String(localized: "Cancel", comment: "Cancel button title"), action: {
-                    self.dismiss()
+                    dismiss()
                 })
+                .disabled(viewModel.isActivating)
             }
         }
     }

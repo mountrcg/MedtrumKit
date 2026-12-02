@@ -227,7 +227,7 @@ class MedtrumKitUICoordinator: UINavigationController, PumpManagerOnboarding, Co
             return hostingController(
                 rootView: PatchActivationView(viewModel: viewModel)
                     .onAppear { UIApplication.shared.isIdleTimerDisabled = true },
-                title: String(localized: "Patch Activation", comment: "Patch activation header"),
+                title: String(localized: "Insert Cannula", comment: "Cannula insertion header"),
                 largeTitleDisplayMode: .never,
                 showsConnectionStatus: true
             )
