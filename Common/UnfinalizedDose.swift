@@ -151,7 +151,7 @@ public class UnfinalizedDose {
                 endDate: endDate,
                 value: value.rounded(toPlaces: 2),
                 unit: .units,
-                doseId: doseId,
+                decisionId: doseId,
                 deliveredUnits: isMutable ? nil : deliveredUnits.rounded(toPlaces: 2),
                 insulinType: insulinType,
                 automatic: automatic,
@@ -164,7 +164,7 @@ public class UnfinalizedDose {
                 startDate: startDate,
                 value: roundBasalRate(value),
                 unit: .unitsPerHour,
-                doseId: doseId,
+                decisionId: doseId,
                 insulinType: insulinType
             )
 
@@ -183,7 +183,7 @@ public class UnfinalizedDose {
                 endDate: actualEndDate,
                 value: value,
                 unit: .unitsPerHour,
-                doseId: doseId,
+                decisionId: doseId,
                 deliveredUnits: isMutable ? nil : roundBasalRate(value * (duration / .hours(1))),
                 insulinType: insulinType,
                 automatic: automatic,
