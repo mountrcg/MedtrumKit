@@ -1,5 +1,4 @@
 import LoopKitUI
-import SlideButton
 import SwiftUI
 
 struct PatchActivationView: View {
@@ -14,12 +13,12 @@ struct PatchActivationView: View {
 
                 InstructionList(instructions: [
                     String(
-                        localized: "Slide the switch below to start cannula insertion.",
-                        comment: "Label text for step one of patch cannula insertion instructions"
+                        localized: "Insert the cannula manually, then press the button below.",
+                        comment: "Label text for step one of patch activation instructions"
                     ),
                     String(
-                        localized: "Wait until insertion is completed.",
-                        comment: "Label text for step two of patch cannula insertion instructions"
+                        localized: "Wait until activation is completed.",
+                        comment: "Label text for step two of patch activation instructions"
                     )
                 ])
                 .disabled(viewModel.isActivating || viewModel.isFinished)
@@ -56,13 +55,13 @@ struct PatchActivationView: View {
                             .actionButtonStyle(.primary)
                     }
                 } else {
-                    SlideButton(action: { viewModel.continueButtonTapped() }) {
+                    Button(action: { viewModel.continueButtonTapped() }) {
                         Text(
                             viewModel.isActivating
-                                ? String(localized: "Inserting...", comment: "Patch cannula insertion in progress")
-                                : String(localized: "Slide to Insert Cannula", comment: "Patch cannula insertion action")
+                                ? String(localized: "Activating...", comment: "Patch activation in progress")
+                                : String(localized: "Activate Patch", comment: "Patch activation action")
                         )
-                        .font(.headline)
+                        .actionButtonStyle(.primary)
                     }
                     .disabled(viewModel.isActivating)
                 }
