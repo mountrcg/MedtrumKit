@@ -328,7 +328,9 @@ class MedtrumKitUICoordinator: UINavigationController, PumpManagerOnboarding, Co
 
     private func pumpRemoval() {
         pumpManager?.pumpDelegate.notify { delegate in
-            await delegate?.retractAlert(identifier: MedtrumAlert.patchExpiredNotification(after: .hours(1)).alert.identifier)
+            Task {
+                await delegate?.retractAlert(identifier: MedtrumAlert.patchExpiredNotification(after: .hours(1)).alert.identifier)
+            }
         }
 
         guard let completionDelegate = self.completionDelegate, let pumpManager = self.pumpManager else {

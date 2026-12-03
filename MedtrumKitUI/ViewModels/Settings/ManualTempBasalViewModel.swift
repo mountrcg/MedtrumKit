@@ -59,10 +59,9 @@ class ManualTempBasalViewModel: ObservableObject {
         enacting = true
         pumpManager.syncPumpData { _ in
             pumpManager.enactTempBasal(
-                doseId: nil,
+                decisionId: nil,
                 unitsPerHour: self.selectedRate,
-                duration: self.selectedDuration,
-                automatic: false
+                for: self.selectedDuration
             ) { error in
                 DispatchQueue.main.async {
                     self.enacting = false

@@ -437,6 +437,27 @@ class BluetoothManager: NSObject, CBCentralManagerDelegate {
         reconnectTask = nil
         reconnectAttempts = 0
     }
+
+    /// turning the radio off does not reliably deliver `didDisconnectPeripheral`
+    private func teardownForUnusableRadio() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+
+        if let pumpManager = pumpManager, pumpManager.state.isConnected {
+            pumpManager.state.isConnected = false
+            pumpManager.notifyStateDidChange()
+        }
+
+        if let peripheralManager = peripheralManager {
+            logger.info("Radio is unusable, dropping the session")
+            peripheralManager.cleanup()
+            self.peripheralManager = nil
+        }
+
+        if let attempt = attempt {
+            finish(attempt, .failedToConnectToDevice)
+        }
+    }
 }
 
 extension BluetoothManager {
