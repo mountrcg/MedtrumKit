@@ -31,6 +31,10 @@ public class MedtrumPumpManager: DeviceManager {
     private let logDeviceIdentifierLock = NSLock()
     private var logDeviceIdentifierStorage = ""
 
+    // Claimed before the bolus is sent: bolusDose is only set once the patch has accepted it
+    private let bolusEnactLock = NSLock()
+    private var isEnactingBolus = false
+
     /// for host-app logging
     var logDeviceIdentifier: String {
         logDeviceIdentifierLock.withLock { logDeviceIdentifierStorage }
@@ -42,10 +46,10 @@ public class MedtrumPumpManager: DeviceManager {
     }
 
     var bluetooth: BluetoothManager!
-    init(state: MedtrumPumpState) {
+    init(state: MedtrumPumpState, bluetooth: BluetoothManager? = nil) {
         self.state = state
         oldState = MedtrumPumpState(rawValue: state.rawValue)
-        bluetooth = BluetoothManager(knownPeripheralIdentifier: state.peripheralIdentifier)
+        self.bluetooth = bluetooth ?? BluetoothManager(knownPeripheralIdentifier: state.peripheralIdentifier)
         refreshLogDeviceIdentifier()
 
         NotificationCenter.default.addObserver(
@@ -61,7 +65,7 @@ public class MedtrumPumpManager: DeviceManager {
             object: nil
         )
 
-        bluetooth.pumpManager = self
+        self.bluetooth.pumpManager = self
         MedtrumLogger.pumpManager = self
     }
 
@@ -364,10 +368,22 @@ public extension MedtrumPumpManager {
         activationType: LoopKit.BolusActivationType,
         completion: @escaping (LoopKit.PumpManagerError?) -> Void
     ) {
-        guard state.bolusState == .noBolus else {
+        let claimed = bolusEnactLock.withLock {
+            guard !isEnactingBolus, state.bolusState == .noBolus else {
+                return false
+            }
+            isEnactingBolus = true
+            return true
+        }
+        guard claimed else {
             log.error("Pump is in bolus state...")
             completion(.deviceState(MedtrumConnectError.isBolussing))
             return
+        }
+
+        let completion: (LoopKit.PumpManagerError?) -> Void = { error in
+            self.bolusEnactLock.withLock { self.isEnactingBolus = false }
+            completion(error)
         }
 
         guard state.basalState != .suspended else {
@@ -376,23 +392,26 @@ public extension MedtrumPumpManager {
             return
         }
 
-        let duration = estimatedDuration(toBolus: units)
-        log.info("Enact bolus - \(units)U, \(duration)sec")
+        let enactUnits = roundToSupportedBolusVolume(units: units)
+        guard enactUnits > 0 else {
+            log.error("Bolus of \(units)U is below the minimum bolus...")
+            completion(.deviceState(MedtrumConnectError.isBelowMinimumBolus))
+            return
+        }
+
+        let duration = estimatedDuration(toBolus: enactUnits)
+        log.info("Enact bolus - \(enactUnits)U, \(duration)sec")
 
         ensureConnectedAndActive { error in
             if let error = error {
                 self.log.error("Failed to connect: \(error.localizedDescription)")
-                self.resetBolusState()
-
                 completion(.communication(error))
                 return
             }
 
-            let writeResult = self.bluetooth.write(SetBolusPacket(bolusAmount: units))
+            let writeResult = self.bluetooth.write(SetBolusPacket(bolusAmount: enactUnits))
             if case let .failure(error) = writeResult {
                 self.log.error("Failed to write: \(error.localizedDescription)")
-                self.resetBolusState()
-
                 completion(.communication(error))
                 return
             }
@@ -413,12 +432,6 @@ public extension MedtrumPumpManager {
 
             completion(nil)
         }
-    }
-
-    private func resetBolusState() {
-        state.bolusDose = nil
-        state.cancelingBolusSince = nil
-        notifyStateDidChange()
     }
 
     func cancelBolus(completion: @escaping (LoopKit.PumpManagerResult<LoopKit.DoseEntry?>) -> Void) {
@@ -488,7 +501,8 @@ public extension MedtrumPumpManager {
         automatic: Bool,
         completion: @escaping (LoopKit.PumpManagerError?) -> Void
     ) {
-        log.info("Setting temp basal at \(unitsPerHour)U/hr for \(duration)s")
+        let rate = roundToSupportedBasalRate(unitsPerHour: unitsPerHour)
+        log.info("Setting temp basal at \(rate)U/hr for \(duration)s")
 
         guard state.bolusState == .noBolus else {
             log.error("Pump is in bolus state...")
@@ -525,7 +539,7 @@ public extension MedtrumPumpManager {
                 return
             }
 
-            let packet = SetTempBasalPacket(rate: unitsPerHour, duration: duration)
+            let packet = SetTempBasalPacket(rate: rate, duration: duration)
             let tempBasalResult = self.bluetooth.write(packet)
 
             if case let .failure(error) = tempBasalResult {
