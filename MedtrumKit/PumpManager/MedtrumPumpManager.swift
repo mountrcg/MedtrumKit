@@ -20,7 +20,11 @@ public class MedtrumPumpManager: DeviceManager {
     private let log = MedtrumLogger(category: "MedtrumPumpManager")
 
     public let pumpDelegate = WeakSynchronizedDelegate<PumpManagerDelegate>()
-    public var delegateQueue: DispatchQueue! = nil
+    public var delegateQueue: DispatchQueue! {
+        get { pumpDelegate.queue }
+        set { pumpDelegate.queue = newValue }
+    }
+
     private let statusObservers = WeakSynchronizedSet<PumpManagerStatusObserver>()
 
     public var state: MedtrumPumpState
